@@ -1,0 +1,44 @@
+diff --git a/src/nw_cfg80211_control.c b/src/nw_cfg80211_control.c
+index d84dbbb..cf31c70 100644
+--- a/src/nw_cfg80211_control.c
++++ b/src/nw_cfg80211_control.c
+@@ -388,8 +388,12 @@ static void closed(void *unused, uint64_t session) {
+ int nw_cfg80211_begin_attempt(void) {
+   if (!owner || !primary) return -ENOTCONN;
+   if (!radio_enabled) return -ERFKILL;
+-  rtnl_lock(); dev_close(primary); generation++; snapshot_free();
+-  int result = dev_open(primary, NULL); rtnl_unlock();
++  rtnl_lock();
++  int result = 0;
++  if (primary->ieee80211_ptr->connected) dev_close(primary);
++  generation++; snapshot_free();
++  if (!netif_running(primary)) result = dev_open(primary, NULL);
++  rtnl_unlock();
+   return result;
+ }
+ int nw_cfg80211_set_power(int enabled) {
+diff --git a/src/nw_mainline.c b/src/nw_mainline.c
+index 0d3d44b..a427903 100644
+--- a/src/nw_mainline.c
++++ b/src/nw_mainline.c
+@@ -220,12 +220,14 @@ int nw_wifi_connect(const u8 *ssid, size_t length, const u8 *address, const char
+   if (address) { ui.has_bssid = 1; memcpy(ui.bssid, address, ETH_ALEN); }
+   /* The Settings list already identifies candidate channels. Limit only the
+    * first scan, leaving upstream free to expand its search on a later retry. */
+-  int best_signal = -200;
+-  for (unsigned i = 0; i < bss_count; i++) {
+-    const struct nw_bss_info *bss = &bsses[i];
+-    if (bss->ssid_len != length || memcmp(bss->ssid, ssid, length) ||
+-        (address && !ether_addr_equal(address, bss->bssid)) || bss->signal_dbm <= best_signal) continue;
+-    best_signal = bss->signal_dbm; ui.frequency = bss->freq_mhz;
++  if (address) {
++    int best_signal = -200;
++    for (unsigned i = 0; i < bss_count; i++) {
++      const struct nw_bss_info *bss = &bsses[i];
++      if (bss->ssid_len != length || memcmp(bss->ssid, ssid, length) ||
++          !ether_addr_equal(address, bss->bssid) || bss->signal_dbm <= best_signal) continue;
++      best_signal = bss->signal_dbm; ui.frequency = bss->freq_mhz;
++    }
+   }
+   if (password) { ui.password_length = password_length; memcpy(ui.password, password, password_length); }
+   clear_connection(NW_STA_AUTH); status.ssid_len = length; memcpy(status.ssid, ssid, length); epoch++;
