@@ -5,7 +5,7 @@ ad-hoc re-signed user application bundles (without overriding CS_PLATFORM_BINARY
 diff --git a/bsd/kern/kern_proc.c b/bsd/kern/kern_proc.c
 --- a/bsd/kern/kern_proc.c
 +++ b/bsd/kern/kern_proc.c
-@@ -3720,6 +3720,81 @@ csops_copy_token(const void *start, size_t length, user_size_t usize, user_addr_t uaddr)
+@@ -3720,6 +3720,87 @@ csops_copy_token(const void *start, size_t length, user_size_t usize, user_addr_t uaddr)
  	return copyout(start, uaddr, length);
  }
  
@@ -73,7 +73,13 @@ diff --git a/bsd/kern/kern_proc.c b/bsd/kern/kern_proc.c
 +	char appid[128];
 +	if (csops_extract_xml_entitlement_string(xml, xml_len,
 +	    "application-identifier", appid, sizeof(appid))) {
-+		const char *dot = strchr(appid, '.');
++		const char *dot = NULL;
++		for (const char *q = appid; *q != '\0'; q++) {
++			if (*q == '.') {
++				dot = q;
++				break;
++			}
++		}
 +		if (dot != NULL && dot > appid && (size_t)(dot - appid) < out_cap) {
 +			size_t tlen = (size_t)(dot - appid);
 +			memcpy(out_buf, appid, tlen);
@@ -87,7 +93,7 @@ diff --git a/bsd/kern/kern_proc.c b/bsd/kern/kern_proc.c
  static int
  csops_internal(pid_t pid, int ops, user_addr_t uaddr, user_size_t usersize, user_addr_t uaudittoken)
  {
-@@ -3949,18 +4024,23 @@ csops_internal(
+@@ -3949,18 +4030,23 @@ csops_internal(
  		}
  
  		void* osent = csblob_os_entitlements_get(blob);
