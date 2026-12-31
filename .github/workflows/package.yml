@@ -261,6 +261,8 @@ jobs:
           # A new seed skips Setup but not the first-boot data migration (unixnu-patches/0002): the migration registers the
           # system apps and makes their app and group containers, which the iPadOS seed never got. The first boot is slow.
           UNIXNU_SEED_FIRST_BOOT_MIGRATION: "1"
+          # Shrink DEVELOPMENT XNU __TEXT_EXEC (~1.5-2.2 MiB) so all Phase 3+4 drivers fit before cache __DATA (v6 exceeded by 512 KiB).
+          XNU_EXTRA_CFLAGS: "-Os -Wno-reserved-identifier -Wno-pre-c11-compat -Wno-missing-designated-field-initializers -Wno-suggest-override -Wno-unnecessary-virtual-specifier -Wno-suggest-destructor-override -Wno-ms-bitfield-padding"
         run: |
           trap 'df -h . || true' EXIT
           ./unixnu defconfig salami_ios27_defconfig -D ../UniXNU-salami
