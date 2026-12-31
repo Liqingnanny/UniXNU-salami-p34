@@ -485,26 +485,9 @@ int fwReadRange(void *, const char *name, uint64_t offset, void *dst, size_t len
     return rc;
 }
 
-static IOLock *gSmmuLock = nullptr;
-extern "C" bool sm8550_apps_smmu_lock(void) {
-    IOLock *lock = __atomic_load_n(&gSmmuLock, __ATOMIC_ACQUIRE);
-    if (!lock) {
-        IOLock *cand = IOLockAlloc();
-        if (!cand) return false;
-        if (__atomic_compare_exchange_n(&gSmmuLock, &lock, cand, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
-            lock = cand;
-        else
-            IOLockFree(cand);
-    }
-    IOLockLock(lock);
-    return true;
-}
-extern "C" void sm8550_apps_smmu_unlock(void) {
-    if (gSmmuLock) IOLockUnlock(gSmmuLock);
-}
-
-bool smmuLockCb(void *) { return sm8550_apps_smmu_lock(); }
-void smmuUnlockCb(void *) { sm8550_apps_smmu_unlock(); }
+// sm8550_apps_smmu_lock/unlock are defined in Sm8550Gcc.o (declared in AppsSmmuLock.h).
+bool smmuLockCb(void *) { return sm8550_apps_smmu_lock ? sm8550_apps_smmu_lock() : true; }
+void smmuUnlockCb(void *) { if (sm8550_apps_smmu_unlock) sm8550_apps_smmu_unlock(); }
 
 // ---- Unified GNSS LOC (QMI service 0x10) callbacks ----
 volatile bool gGnssDisplayOn = true;
