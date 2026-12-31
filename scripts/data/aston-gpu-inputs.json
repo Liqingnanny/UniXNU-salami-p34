@@ -4,8 +4,8 @@
     "files": {
       "qcom/sm8550/aston/a740_zap.mbn": {
         "bytes": 12088,
-        "sha256": "d099257a17184b2e5076d21dae9aebeedf8456092e71a3c5ba3de147b2f31b3f",
-        "source": "CPH2451 crDroid 13 (vendor from OxygenOS) /vendor/firmware/a740_zap.mbn, adb pull 2026-12-04; the .mdt + .b00-.b02 split was pulled alongside"
+        "sha256": "2984debc1e8cf5ad2d602917ac959eea05e962fdae5b0325632d318bb1a33b9f",
+        "source": "OP591BL1 / PHB110 (CN) /vendor/firmware/a740_zap.mbn (12088 B, verified on-device via su sha256sum; staged via encrypted CI secret)"
       }
     }
   }

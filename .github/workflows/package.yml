@@ -156,6 +156,26 @@ jobs:
               dst.write_bytes(data)
               print(f"verified {name} ({len(data)} B)")
           PY
+      - name: stage OP591BL1 a740_zap.mbn firmware
+        working-directory: UniXNU-salami
+        env:
+          SALAMI_A740_ZAP_B64: ${{ secrets.SALAMI_A740_ZAP_B64 }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, os
+          from pathlib import Path
+          b64 = os.environ.get('SALAMI_A740_ZAP_B64', '').strip()
+          if not b64:
+              raise SystemExit('Missing secret SALAMI_A740_ZAP_B64')
+          raw = base64.b64decode(b64)
+          pin = json.loads(Path('scripts/data/aston-gpu-inputs.json').read_text())['firmware']['files']['qcom/sm8550/aston/a740_zap.mbn']
+          if len(raw) != pin['bytes'] or hashlib.sha256(raw).hexdigest() != pin['sha256']:
+              raise SystemExit(f"a740_zap.mbn pin mismatch: got {len(raw)} B {hashlib.sha256(raw).hexdigest()}")
+          dst = Path('.cache/firmware/aston-gpu/qcom/sm8550/aston/a740_zap.mbn')
+          dst.parent.mkdir(parents=True, exist_ok=True)
+          dst.write_bytes(raw)
+          print(f"staged {dst} ({len(raw)} B, sha256 verified)")
+          PY
       - name: driver checkouts
         run: bash UniXNU-salami/scripts/fetch-aston-drivers.sh UniXNU-salami
       - name: git sparse mode
