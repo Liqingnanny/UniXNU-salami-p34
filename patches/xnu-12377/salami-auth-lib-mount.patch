@@ -1,6 +1,6 @@
 --- a/bsd/kern/kern_exec.c
 +++ b/bsd/kern/kern_exec.c
-@@ -8763,6 +8763,16 @@ native_gpu_addon_prepare(proc_t p, user_addr_t scratch)
+@@ -8763,5 +8763,15 @@ native_gpu_addon_prepare(proc_t p, user_addr_t scratch)
  		printf("[appsync-runtime] library=%d/%d\n", as_lib_stage, as_lib_status);
  	}
 +	/* AppleAuthStore compatibility library (/usr/lib/libunixnu_apple_auth_store.dylib),
