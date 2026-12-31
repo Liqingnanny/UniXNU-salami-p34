@@ -160,7 +160,6 @@ kernel_args = [
   # log-audio carries the [adsp] rows; the line has a 1000-byte limit, so log-input/display/gpu are off (add back when needed).
   "sheng-adsp=2", "sheng-wifi=5", "sheng-bluetooth=1", "sheng-usb=1", "sheng-cpufreq=4",
   "no-lc=1", "vsync=60", "vsync-fixed=1", "sheng-disable-watchdogd=1", "sheng-lite=1",
-  "modem=1", "ios-auth-compat=1", "ios-store-compat=1", "unixnu-fp-pager=1",
 ]
 # Audio (UniXNU-fuxi's list for the same VirtualAudio of 24A446; offsets and original bytes checked against the iPhone17,2 file). The
 # speaker routes want Apple's speaker protection, which measures an amplifier this phone does not have, and the last entry makes

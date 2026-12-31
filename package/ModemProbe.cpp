@@ -579,8 +579,8 @@ void modemThread(void *, wait_result_t) {
     for (unsigned tries = 0; tries < 120; ++tries) {
         if (&native_ufs_part_find) {
             uint32_t lun = 0; uint64_t first = 0, blocks = 0;
-            if (native_ufs_part_find("modem_b", &lun, &first, &blocks) ||
-                native_ufs_part_find("modem_a", &lun, &first, &blocks))
+            if (native_ufs_part_find("modem_a", &lun, &first, &blocks) ||
+                native_ufs_part_find("modem_b", &lun, &first, &blocks))
                 break;
         }
         IOSleep(500);

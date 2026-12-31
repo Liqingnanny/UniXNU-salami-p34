@@ -76,7 +76,7 @@ static const char lite_jobs[]=
 // sheng-rtc=1: the wall time at boot from the PMK8550 counter and the offset saved on Data (SalamiClock.c).
 // sheng-bt-audio=1: the stock Bluetooth audio plug-in (salami-speed-and-bt-audio.patch); without it AirPods pair but stay silent.
 // appsync=1: the AppSync overlay (board.toml payload.runtime appsync), for backboardd's physical brightness control.
-char PE_builtin_boot_args[]="appsync=1 sheng-backlight=2 sheng-gpu-dcvs-min=4 sheng-gpu-dcvs-boost-ms=1000 sheng-aks-sls=3 sheng-wifi-scan=1 sheng-wifi-join=1 sheng-audio=17 sheng-audio-tfa=1 sheng-audio-hal=3 sheng-bt-audio=1 sheng-rtc=1 text-fixup0=dyld_shared_cache_arm64e.38,191c3d8,0000000060e37641,00000000804f7241 text-fixup1=dyld_shared_cache_arm64e.01,181fd84,e9ce97d2e953a3f2e9a5dbf289c4e0f2,294e805208f57ed31509c99a88ffff17 sheng-cpufreq-pfloor-pct=50 sheng-cpufreq-hispeed-pct=100 owner-staged-apps=1 owner-dataprotect=1 sheng-disable-jobs=com.apple.cameracaptured sched_preemption_disable_debug_mode=1 interrupt-masked-debug-mode=1";
+char PE_builtin_boot_args[]="appsync=1 modem=1 ios-auth-compat=1 ios-store-compat=1 unixnu-fp-pager=1 sheng-backlight=2 sheng-gpu-dcvs-min=4 sheng-gpu-dcvs-boost-ms=1000 sheng-aks-sls=3 sheng-wifi-scan=1 sheng-wifi-join=1 sheng-audio=17 sheng-audio-tfa=1 sheng-audio-hal=3 sheng-bt-audio=1 sheng-rtc=1 text-fixup0=dyld_shared_cache_arm64e.38,191c3d8,0000000060e37641,00000000804f7241 text-fixup1=dyld_shared_cache_arm64e.01,181fd84,e9ce97d2e953a3f2e9a5dbf289c4e0f2,294e805208f57ed31509c99a88ffff17 sheng-cpufreq-pfloor-pct=50 sheng-cpufreq-hispeed-pct=100 owner-staged-apps=1 owner-dataprotect=1 sheng-disable-jobs=com.apple.cameracaptured sched_preemption_disable_debug_mode=1 interrupt-masked-debug-mode=1";
 // salami-safe=1 (boot menu "without the new features"): these come before the line above (salami-safe-args.patch).
 char PE_safe_boot_args[]="sheng-audio-hal=0 sheng-bt-audio=0 sheng-audio-lag=1440 sheng-haptics=0 sheng-slider=0 sheng-flash=0 sheng-keep-os=0 sheng-icons=1 sheng-shortcuts=0 sheng-ui-haptics=0 sheng-ios-haptics=0 sheng-product-id=0 text-fixup0=off text-fixup1=off sheng-membw=0 sheng-prime-core=0 block-pool=0 sheng-lskdd=1 sheng-arm64-apps=0 sheng-gallery=0 sheng-render-va=0 sheng-cpufreq-boost-ms=300 sheng-cpufreq-frame-ms=0 sheng-cpufreq-pfloor-pct=0 sheng-cpufreq-hispeed-pct=60";
 static char policy[4096],jobs[200];
@@ -107,6 +107,8 @@ static int shortcuts_on;
 // add button. Without it the gallery configuration is nil and the page loads forever (phone log 2026-12-28).
 static int gallery_on;
 static int lskdd_on;
+static int modem_on;
+static int auth_on;
 
 // One comma-separated label at *c into the policy as a disabled key; advances *c past it.
 static int append_job(const char **cursor,int store_test) {
@@ -131,12 +133,8 @@ static int append_job(const char **cursor,int store_test) {
   if(length==sizeof(lskdd_job)-1&&!memcmp(c,lskdd_job,length))return 0;
  }
  {
-  uint32_t m_on = 0, a_on = 0, s_on = 0;
-  PE_parse_boot_argn("modem", &m_on, sizeof(m_on));
-  PE_parse_boot_argn("ios-auth-compat", &a_on, sizeof(a_on));
-  PE_parse_boot_argn("ios-store-compat", &s_on, sizeof(s_on));
-  if (m_on == 1 && length == 20 && !memcmp(c, "com.apple.CommCenter", 20)) return 0;
-  if (a_on == 1 || s_on == 1) {
+  if (modem_on && length == 20 && !memcmp(c, "com.apple.CommCenter", 20)) return 0;
+  if (auth_on) {
    static const char *const keep_auth[] = {
     "com.apple.familycircled", "com.apple.adid", "com.apple.fairplayd.A2",
     "com.apple.fairplayd.H2", "com.apple.passd", "com.apple.identityservicesd",
@@ -189,8 +187,14 @@ int sheng_boot_watchdog_policy(void *process, uint64_t scratch) {
  gallery_on=gallery!=0;
  int lskdd=0;PE_parse_boot_argn("sheng-lskdd",&lskdd,sizeof(lskdd));
  lskdd_on=lskdd!=0;
+ uint32_t m_on=0,a_on=0,s_on=0;
+ PE_parse_boot_argn("modem",&m_on,sizeof(m_on));
+ PE_parse_boot_argn("ios-auth-compat",&a_on,sizeof(a_on));
+ PE_parse_boot_argn("ios-store-compat",&s_on,sizeof(s_on));
+ modem_on=(m_on==1);
+ auth_on=(a_on==1 || s_on==1);
  if(lite)for(const char *c=lite_jobs;*c;) {if((error=append_job(&c,store==1)))return error;}
- shortcuts_on=gallery_on=lskdd_on=0;
+ shortcuts_on=gallery_on=lskdd_on=modem_on=auth_on=0;
  if(lite==2) {
   const char *icon_agent="com.apple.iconservices.iconservicesagent";
   if((error=append_job(&icon_agent,0)))return error;

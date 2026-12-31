@@ -163,7 +163,7 @@ if not cell_src.is_file():
     raise SystemExit(f'Missing {cell_src}')
 cell_bin = wifi_bin / 'salami-cellular'
 subprocess.run([
-    'xcrun', 'clang++',
+    'xcrun', '--sdk', 'iphoneos', 'clang++',
     '-target', args.target,
     '-isysroot', sdk,
     '-std=c++17', '-O2', '-g0', '-fobjc-arc',
