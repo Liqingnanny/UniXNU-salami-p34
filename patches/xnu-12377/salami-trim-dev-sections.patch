@@ -24,3 +24,15 @@ index fa3d43f..5a2f56c 100644
  #  PERF_DBG_DEBUG = [ PERF_DBG_BASE config_dtrace lock_stats zleaks alternate_debugger sched_hygiene_debug config_debug_syscall_rejection config_iotrace PERF_EXTRAS_DEBUG config_memory_microstackshot ]
  #  PERF_DBG_KASAN = [ PERF_DBG_BASE config_dtrace lock_stats zleaks alternate_debugger config_debug_syscall_rejection config_iotrace PERF_EXTRAS_DEV config_memory_microstackshot ]
  #if SOC_IS_VIRTUALIZED
+diff --git a/osfmk/mach/arm/thread_status.h b/osfmk/mach/arm/thread_status.h
+index 99971b0..647b263 100644
+--- a/osfmk/mach/arm/thread_status.h
++++ b/osfmk/mach/arm/thread_status.h
+@@ -339,6 +339,7 @@ typedef _STRUCT_ARM_LEGACY_DEBUG_STATE arm_debug_state_t;
+ #define HAS_ADD_SAVED_STATE_PC          1
+ #define HAS_SET_SAVED_STATE_PC          1
+ #define HAS_SET_SAVED_STATE_CPSR        1
++#define HAS_MASK_SAVED_STATE_CPSR       1
+ #endif /* CONFIG_DTRACE */
+ 
+ #if DEBUG || DEVELOPMENT
