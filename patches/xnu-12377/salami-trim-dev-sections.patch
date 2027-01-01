@@ -24,6 +24,26 @@ index fa3d43f..5a2f56c 100644
  #  PERF_DBG_DEBUG = [ PERF_DBG_BASE config_dtrace lock_stats zleaks alternate_debugger sched_hygiene_debug config_debug_syscall_rejection config_iotrace PERF_EXTRAS_DEBUG config_memory_microstackshot ]
  #  PERF_DBG_KASAN = [ PERF_DBG_BASE config_dtrace lock_stats zleaks alternate_debugger config_debug_syscall_rejection config_iotrace PERF_EXTRAS_DEV config_memory_microstackshot ]
  #if SOC_IS_VIRTUALIZED
+diff --git a/osfmk/kern/thread.c b/osfmk/kern/thread.c
+index 25245be..e01b468 100644
+--- a/osfmk/kern/thread.c
++++ b/osfmk/kern/thread.c
+@@ -4294,6 +4294,7 @@ dtrace_get_thread_inprobe(thread_t thread)
+ 		return 0;
+ 	}
+ }
++#endif /* CONFIG_DTRACE */
+ 
+ vm_offset_t
+ thread_get_kernel_stack(thread_t thread)
+@@ -4320,6 +4321,7 @@ thread_get_block_hint(thread_t thread)
+ 	return (uint32_t)thread->block_hint;
+ }
+ 
++#if CONFIG_DTRACE
+ #if CONFIG_KCOV
+ kcov_thread_data_t *
+ kcov_get_thread_data(thread_t thread)
 diff --git a/osfmk/mach/arm/thread_status.h b/osfmk/mach/arm/thread_status.h
 index 99971b0..647b263 100644
 --- a/osfmk/mach/arm/thread_status.h
