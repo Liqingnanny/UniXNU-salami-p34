@@ -272,7 +272,7 @@ chip_id = "8142"
 # idle apps reaped all boot, SpringBoard killed at its high-water limit, the keyboard's InputUI starved). 8 GiB is a real iPhone 16
 # Pro Max and the largest window DarwinBoot takes, but with 8 GiB (window at 0x8c0004000) the kernel never drew its boot screen after
 # the hand-off (2026-12-04). 6 GiB is what the reference board's macOS profile runs with.
-owned_memory_size = "0x300000000"
+owned_memory_size = "0x200000000"
 packed_data_ramdisk = true
 persistent_data = true
 unique_chip_id = "required"
