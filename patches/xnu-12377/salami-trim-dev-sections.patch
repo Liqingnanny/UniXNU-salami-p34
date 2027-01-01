@@ -1,0 +1,26 @@
+diff --git a/config/MASTER b/config/MASTER
+index 192e99c..b4abbed 100644
+--- a/config/MASTER
++++ b/config/MASTER
+@@ -279,7 +279,7 @@ options   CONFIG_MFCTBLSIZ=16			# <bsmall>
+ # configurable kernel message buffer size
+ #
+ options   CONFIG_MSG_BSIZE_REL=16384		# <msgb_small>
+-options   CONFIG_MSG_BSIZE_DEV=131072		# <msgb_small>
++options   CONFIG_MSG_BSIZE_DEV=16384		# <msgb_small>
+ options   CONFIG_MSG_BSIZE_REL=131072		# <msgb_large>
+ options   CONFIG_MSG_BSIZE_DEV=131072		# <msgb_large>
+ options   CONFIG_MSG_BSIZE=CONFIG_MSG_BSIZE_REL	# <!development,debug>
+diff --git a/config/MASTER.arm64.bcm2837 b/config/MASTER.arm64.bcm2837
+index fa3d43f..5a2f56c 100644
+--- a/config/MASTER.arm64.bcm2837
++++ b/config/MASTER.arm64.bcm2837
+@@ -61,7 +61,7 @@
+ 
+ #  PERF_DBG_BASE =  [ mach_kdp config_serial_kdp CPU_COUNTERS_BASE kperf PERF_EXTRAS_BASE ]
+ #  PERF_DBG_RELEASE=[ PERF_DBG_BASE ist_kdebug ]
+-#  PERF_DBG_DEV =   [ PERF_DBG_BASE config_dtrace lock_stats zleaks alternate_debugger sched_hygiene_debug config_debug_syscall_rejection config_iotrace PERF_EXTRAS_DEV config_memory_microstackshot ]
++#  PERF_DBG_DEV =   [ PERF_DBG_BASE zleaks alternate_debugger sched_hygiene_debug config_debug_syscall_rejection config_iotrace PERF_EXTRAS_DEV config_memory_microstackshot ]
+ #  PERF_DBG_DEBUG = [ PERF_DBG_BASE config_dtrace lock_stats zleaks alternate_debugger sched_hygiene_debug config_debug_syscall_rejection config_iotrace PERF_EXTRAS_DEBUG config_memory_microstackshot ]
+ #  PERF_DBG_KASAN = [ PERF_DBG_BASE config_dtrace lock_stats zleaks alternate_debugger config_debug_syscall_rejection config_iotrace PERF_EXTRAS_DEV config_memory_microstackshot ]
+ #if SOC_IS_VIRTUALIZED
