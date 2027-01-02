@@ -52,6 +52,10 @@ int gPon = -1, gGpio = -1;
 uint32_t gApids;
 volatile uint32_t gEvents;
 volatile uint32_t gEdges;
+// OnePlus Ace 3 (aston): the volume keys sit the other way round. pmk8550.dtsi resin linux,code = <KEY_VOLUMEUP>, and the
+// gpio-keys entry on PM8550 GPIO 6 reports KEY_VOLUMEDOWN (kalama-mtp.dtsi, oneplus/sm8550_v_15.0.0_ace_3), as on the OnePlus 13T.
+// sheng-buttons-swap=0 restores the reference board's assignment.
+unsigned gVolumeSwap = 1;
 void (*volatile gSink)(void *, uint32_t);
 void *volatile gSinkContext;
 
@@ -105,7 +109,7 @@ void buttonsIrq(void *) {
     for (uint32_t word = 0; word * 32 < gApids; ++word) {
         uint32_t pending = gIntr.va[word];
         while (pending) {
-            const int apid = (int)(word * 32 + __builtin_ctz(pending));
+            const int apid = (int)(word * 32 + (uint32_t)__builtin_ctz(pending));
             pending &= pending - 1;
             if (apid != gPon && apid != gGpio) {
                 *apidReg(apid, kIrqClear) = 0xff;
@@ -145,10 +149,6 @@ void buttonsIrq(void *) {
     thread_wakeup((event_t)&gEvents);
 }
 
-// OnePlus Ace 3 (aston): the volume keys sit the other way round. pmk8550.dtsi resin linux,code = <KEY_VOLUMEUP>, and the
-// gpio-keys entry on PM8550 GPIO 6 reports KEY_VOLUMEDOWN (kalama-mtp.dtsi, oneplus/sm8550_v_15.0.0_ace_3), as on the OnePlus 13T.
-// sheng-buttons-swap=0 restores the reference board's assignment.
-unsigned gVolumeSwap = 1;
 uint32_t pressed() {
     uint8_t pon = 0, gpio = 0xff;
     uint32_t mask = 0;
