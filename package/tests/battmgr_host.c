@@ -250,6 +250,52 @@ int main(void)
     sheng_battmgr_refresh(&b, 1);
     run_cycle(&b);
     CHECK(!b.limit_due && sheng_battmgr_next(&b, request) == 0);
+
+    /* Unanswered BOARD_GET fields are skipped after one timeout so they never stall later cycles. */
+    sheng_battmgr_init(&b);
+    b.sdp_limit_ua = 0;
+    usb[0] = 0;
+    board_answers = 1;
+    sheng_battmgr_refresh(&b, 1);
+    unsigned reqs_with_to = 0;
+    for (;;) {
+        const uint32_t len = sheng_battmgr_next(&b, request);
+        if (!len) break;
+        reqs_with_to++;
+        if (le32(request + 8) == SHENG_BATTMGR_OP_BOARD_GET && le32(request + 16) == 0x8a) {
+            sheng_battmgr_timeout(&b);
+        } else {
+            answer(request, reply);
+            if (sheng_battmgr_receive(&b, reply, 24) == BmCycleDone) break;
+        }
+    }
+    CHECK((b.unsupported >> BmGauge1Remaining) & 1u);
+    sheng_battmgr_refresh(&b, 1);
+    const unsigned reqs_after_skip = run_cycle(&b);
+    CHECK(reqs_with_to == BmFields);
+    CHECK(reqs_after_skip == BmFields - 1);
+
+    /* Changing BmUsbOnline mid-cycle sets state_dirty immediately before BmCycleDone. */
+    usb[0] = 1; battery[0] = 1;
+    sheng_battmgr_refresh(&b, 0);
+    run_cycle(&b);
+    b.state_dirty = 0;
+    usb[0] = 0;
+    sheng_battmgr_refresh(&b, 0);
+    int saw_dirty_mid_cycle = 0;
+    for (;;) {
+        const uint32_t len = sheng_battmgr_next(&b, request);
+        if (!len) break;
+        answer(request, reply);
+        const int r = sheng_battmgr_receive(&b, reply, 24);
+        if (le32(request + 8) == SHENG_BATTMGR_OP_USB_GET && le32(request + 16) == 0) {
+            CHECK(r == BmAnswer && b.state_dirty == 1);
+            saw_dirty_mid_cycle = 1;
+        }
+        if (r == BmCycleDone) break;
+    }
+    CHECK(saw_dirty_mid_cycle == 1);
+
     printf("PASS battery manager: %u checks\n", checks);
     return 0;
 }

@@ -232,6 +232,11 @@ extern volatile uint32_t native_touch_edge_install[3] __attribute__((weak_import
 extern volatile uint32_t native_touch_hid_multi[3] __attribute__((weak_import));
 extern volatile int32_t native_backlight_request[6] __attribute__((weak_import));
 extern volatile uint32_t native_usb_stats[54] __attribute__((weak_import));
+extern volatile int32_t native_modem_probe_stats[8] __attribute__((weak_import));
+extern volatile uint32_t native_gnss_loc_stats[6] __attribute__((weak_import));
+extern volatile int32_t native_sdx70_boot_stats[16] __attribute__((weak_import));
+extern volatile int32_t native_sdx70_power_stats[8] __attribute__((weak_import));
+extern volatile int32_t native_xigua_bbfw[8] __attribute__((weak_import));
 extern volatile uint64_t native_adreno_reassert_ticks __attribute__((weak_import));
 extern volatile uint64_t native_adreno_cache_stats[5] __attribute__((weak_import));
 // NativeAdrenoPublish.cpp: per process name that opened the GPU, and the processes that asked the Metal discovery for its plugin.
@@ -1475,6 +1480,42 @@ static size_t compose(char *out, size_t cap, uint32_t slot, unsigned now) {
       snprintf(row, sizeof row, "[qrtr] %.95s", native_qrtr_text);
       at = put(out, at, cap, row, sizeof row);
     }
+  }
+  // Modem / SDX70 baseband bring-up (ModemProbe.cpp, QcomSdx70Baseband.h).
+  if (&native_modem_probe_stats) {
+    char row[200];
+    snprintf(row, sizeof row, "[modem] st=%d rc=%d efs=%d tftp=%d/%d/%d gnss=%u/%u/%u/%u bbfw=%d/%d/%d/%d/%d/%d/%d/%d",
+             (int)native_modem_probe_stats[0], (int)native_modem_probe_stats[1], (int)native_modem_probe_stats[2],
+             (int)native_modem_probe_stats[3], (int)native_modem_probe_stats[4], (int)native_modem_probe_stats[5],
+             &native_gnss_loc_stats ? native_gnss_loc_stats[0] : 0u,
+             &native_gnss_loc_stats ? native_gnss_loc_stats[1] : 0u,
+             &native_gnss_loc_stats ? native_gnss_loc_stats[2] : 0u,
+             &native_gnss_loc_stats ? native_gnss_loc_stats[3] : 0u,
+             &native_xigua_bbfw ? (int)native_xigua_bbfw[0] : 0,
+             &native_xigua_bbfw ? (int)native_xigua_bbfw[1] : 0,
+             &native_xigua_bbfw ? (int)native_xigua_bbfw[2] : 0,
+             &native_xigua_bbfw ? (int)native_xigua_bbfw[3] : 0,
+             &native_xigua_bbfw ? (int)native_xigua_bbfw[4] : 0,
+             &native_xigua_bbfw ? (int)native_xigua_bbfw[5] : 0,
+             &native_xigua_bbfw ? (int)native_xigua_bbfw[6] : 0,
+             &native_xigua_bbfw ? (int)native_xigua_bbfw[7] : 0);
+    at = put(out, at, cap, row, sizeof row);
+  }
+  if (&native_sdx70_boot_stats) {
+    char row[200];
+    snprintf(row, sizeof row, "[sdx70] st=%d err=%d assign=%d/%d pas=%d/%d/%d/%d/%d qmp=%d smp2p=%x gl=%d srv=%d ipa=%d gsi=%x bb=%d cx=%d wake=%d/%d",
+             (int)native_sdx70_boot_stats[0], (int)native_sdx70_boot_stats[1],
+             (int)native_sdx70_boot_stats[2], (int)native_sdx70_boot_stats[3],
+             (int)native_sdx70_boot_stats[4], (int)native_sdx70_boot_stats[5],
+             (int)native_sdx70_boot_stats[6], (int)native_sdx70_boot_stats[7],
+             (int)native_sdx70_boot_stats[8], (int)native_sdx70_boot_stats[9],
+             (unsigned)native_sdx70_boot_stats[10], (int)native_sdx70_boot_stats[11],
+             (int)native_sdx70_boot_stats[12], (int)native_sdx70_boot_stats[13],
+             (unsigned)native_sdx70_boot_stats[14], (int)native_sdx70_boot_stats[15],
+             &native_sdx70_power_stats ? (int)native_sdx70_power_stats[1] : -1,
+             &native_sdx70_power_stats ? (int)native_sdx70_power_stats[4] : 0,
+             &native_sdx70_power_stats ? (int)native_sdx70_power_stats[5] : 0);
+    at = put(out, at, cap, row, sizeof row);
   }
   // Battery power source (ShengBattery.cpp): stage, percent, mV, mA, temperature (raw), flags (present, external, charging, full,
   // notifications on), refresh cycles, answers, timeouts|errors<<16, notifications, USB type, full/design mAh, cycles, dropped|ignored<<16,

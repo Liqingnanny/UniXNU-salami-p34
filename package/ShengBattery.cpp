@@ -65,7 +65,7 @@ extern "C" {volatile int32_t native_charger_stats[16];}
 extern "C" {volatile int32_t native_gauge_stats[16];}
 
 namespace {
-constexpr uint32_t kRequestMs = 2000, kRefreshMs = 60000, kSlowEvery = 10, kRing = 16, kMessage = 560;
+constexpr uint32_t kRequestMs = 500, kRefreshMs = 5000, kSlowEvery = 10, kRing = 16, kMessage = 560;
 constexpr uint32_t kGaugeMs = 10000, kGaugeFirstMs = 2000, kGaugeRetryMs = 30000, kGaugeBringups = 5;
 
 struct GaugeWindow {uint64_t phys; uint32_t size;};
@@ -255,7 +255,10 @@ class ShengBattery : public IOPMPowerSource {
         native_battery_stats[14] = (native_battery_stats[14] & 0xffff) | (int32_t)(bm.ignored << 16);
     }
     void handle(int result) {
-        if (result == BmCycleDone) publish();
+        if (result == BmCycleDone || bm.state_dirty) {
+            bm.state_dirty = 0;
+            publish();
+        }
         pump();
         counters();
     }

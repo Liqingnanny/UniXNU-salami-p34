@@ -75,7 +75,7 @@ uint32_t sheng_battmgr_enable_request(uint8_t out[SHENG_BATTMGR_ENABLE_BYTES])
 
 static void skip_to_wanted(ShengBattmgr *b)
 {
-    while (b->cursor < BmFields && kFields[b->cursor].slow && !b->slow_due) b->cursor++;
+    while (b->cursor < BmFields && (((b->unsupported >> b->cursor) & 1u) || (kFields[b->cursor].slow && !b->slow_due))) b->cursor++;
 }
 
 static void advance(ShengBattmgr *b)
@@ -156,6 +156,8 @@ void sheng_battmgr_timeout(ShengBattmgr *b)
     b->timeouts++;
     b->last_timeout = b->cursor;
     b->valid &= ~(1u << b->cursor);
+    if (kFields[b->cursor].opcode == SHENG_BATTMGR_OP_BOARD_GET)
+        b->unsupported |= 1u << b->cursor;
     advance(b);
     finish(b);
 }
@@ -187,6 +189,9 @@ int sheng_battmgr_receive(ShengBattmgr *b, const uint8_t *data, uint32_t length)
         b->errors++;
         b->valid &= ~(1u << b->cursor);
     } else {
+        if ((b->cursor == BmStatus || b->cursor == BmUsbOnline) &&
+            (!((b->valid >> b->cursor) & 1u) || b->value[b->cursor] != (int32_t)value))
+            b->state_dirty = 1;
         b->value[b->cursor] = (int32_t)value;
         b->valid |= 1u << b->cursor;
     }

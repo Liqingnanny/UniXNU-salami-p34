@@ -40,6 +40,8 @@ enum {
 typedef struct {
     int32_t value[BmFields];
     uint32_t valid;               /* bit per field */
+    uint32_t unsupported;         /* BOARD_GET fields that timed out and are skipped on future cycles */
+    uint8_t state_dirty;          /* BmStatus or BmUsbOnline changed mid-cycle */
     uint8_t cursor, in_flight, enabled, slow_due;
     uint32_t cycles_done, responses, notifications, errors, timeouts, ignored;
     uint32_t refresh_wanted;      /* a notification asked for a new cycle while one ran */
