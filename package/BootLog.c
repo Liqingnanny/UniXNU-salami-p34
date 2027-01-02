@@ -243,6 +243,9 @@ extern volatile int32_t native_radio_online[3] __attribute__((weak_import));
 extern volatile int32_t native_xigua_nas[16] __attribute__((weak_import));
 extern volatile int32_t native_xigua_sim_slots[48] __attribute__((weak_import));
 extern volatile uint32_t native_buttons_trace[8] __attribute__((weak_import));
+extern volatile uint32_t native_rmtfs_stats[6] __attribute__((weak_import));
+extern char native_mpss_crash_text[160] __attribute__((weak_import));
+extern volatile uint32_t native_vmm_hide_hits __attribute__((weak_import));
 extern volatile uint64_t native_adreno_reassert_ticks __attribute__((weak_import));
 extern volatile uint64_t native_adreno_cache_stats[5] __attribute__((weak_import));
 // NativeAdrenoPublish.cpp: per process name that opened the GPU, and the processes that asked the Metal discovery for its plugin.
@@ -1556,6 +1559,23 @@ static size_t compose(char *out, size_t cap, uint32_t slot, unsigned now) {
              &native_xigua_nas ? (int)native_xigua_nas[1] : 0,
              &native_xigua_nas ? (int)native_xigua_nas[2] : 0,
              &native_xigua_nas ? (int)native_xigua_nas[3] : 0);
+    at = put(out, at, cap, row, sizeof row);
+  }
+  if (&native_rmtfs_stats) {
+    char row[140];
+    snprintf(row, sizeof row, "[rmtfs] open=%u rd=%u wr=%u err=%u last=%x rc=%d",
+             native_rmtfs_stats[0], native_rmtfs_stats[1], native_rmtfs_stats[2],
+             native_rmtfs_stats[3], native_rmtfs_stats[4], (int)native_rmtfs_stats[5]);
+    at = put(out, at, cap, row, sizeof row);
+  }
+  if (&native_mpss_crash_text && native_mpss_crash_text[0]) {
+    char row[200];
+    snprintf(row, sizeof row, "[mpss-crash] %.159s", native_mpss_crash_text);
+    at = put(out, at, cap, row, sizeof row);
+  }
+  if (&native_vmm_hide_hits) {
+    char row[64];
+    snprintf(row, sizeof row, "[vmm-hide] hits=%u", native_vmm_hide_hits);
     at = put(out, at, cap, row, sizeof row);
   }
   // Battery power source (ShengBattery.cpp): stage, percent, mV, mA, temperature (raw), flags (present, external, charging, full,

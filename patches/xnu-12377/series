@@ -39,4 +39,5 @@ salami-auth-lib-mount.patch
 csops-entitlements-teamid.patch
 vm-apple-protect-decrypt-err.patch
 apple-auth-store-inject.patch
+salami-vmm-present-proc-filter.patch
 salami-trim-dev-sections.patch

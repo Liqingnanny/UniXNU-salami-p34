@@ -26,16 +26,21 @@
 extern "C" {
 #include "FatVolume.h"
 #include "QcomSdx70Baseband.h"
+#include "QcomSmem.h"
 #include "AppsSmmuLock.h"
 }
 
 extern "C" int native_ufs_part_find(const char *name, uint32_t *lun, uint64_t *first, uint64_t *blocks) __attribute__((weak_import));
 extern "C" int native_ufs_part_read(uint32_t lun, uint64_t lba, uint32_t blocks, void *dst) __attribute__((weak_import));
+extern "C" volatile int32_t native_sdx70_boot_stats[16] __attribute__((weak_import));
 extern "C" const struct qcom_sdx70_voice_callbacks *fuxi_audio_voice_callbacks(void) { return nullptr; }
 
 extern "C" {
 volatile int32_t native_modem_probe_stats[8];
 volatile uint32_t native_gnss_loc_stats[6];
+// [0] open, [1] read, [2] write, [3] err, [4] last (op<<8|fileId), [5] last rc
+volatile uint32_t native_rmtfs_stats[6];
+char native_mpss_crash_text[160];
 }
 
 namespace {
@@ -191,38 +196,85 @@ bool preloadRmtfsPartitions() {
 }
 
 int rmtfsOpen(void *, const char *path, uint32_t *fileId, uint32_t *sectors) {
-    if (!path || !fileId || !sectors) return -EINVAL;
+    if (!path || !fileId || !sectors) {
+        native_rmtfs_stats[3] = native_rmtfs_stats[3] + 1u;
+        native_rmtfs_stats[4] = 0x100u;
+        native_rmtfs_stats[5] = static_cast<uint32_t>(-EINVAL);
+        return -EINVAL;
+    }
     for (unsigned i = 0; i < kMaxRmtfsFiles; ++i) {
         if (gRmtfsSlots[i].loaded && strcmp(path, gRmtfsSlots[i].path) == 0) {
             *fileId = i + 1u;
             *sectors = gRmtfsSlots[i].sectors;
+            native_rmtfs_stats[0] = native_rmtfs_stats[0] + 1u;
+            native_rmtfs_stats[4] = (1u << 8) | (i + 1u);
+            native_rmtfs_stats[5] = 0u;
             return 0;
         }
     }
+    native_rmtfs_stats[3] = native_rmtfs_stats[3] + 1u;
+    native_rmtfs_stats[4] = 0x100u;
+    native_rmtfs_stats[5] = static_cast<uint32_t>(-ENOENT);
     return -ENOENT;
 }
 
 int rmtfsRead(void *, uint32_t fileId, uint32_t sector, uint32_t count, uint64_t, void *dstVirt) {
-    if (fileId < 1u || fileId > kMaxRmtfsFiles || !dstVirt) return -EINVAL;
+    if (fileId < 1u || fileId > kMaxRmtfsFiles || !dstVirt) {
+        native_rmtfs_stats[3] = native_rmtfs_stats[3] + 1u;
+        native_rmtfs_stats[4] = (2u << 8) | (fileId & 0xffu);
+        native_rmtfs_stats[5] = static_cast<uint32_t>(-EINVAL);
+        return -EINVAL;
+    }
     const RmtfsSlot &slot = gRmtfsSlots[fileId - 1u];
-    if (!slot.loaded || !slot.ram) return -ENOENT;
+    if (!slot.loaded || !slot.ram) {
+        native_rmtfs_stats[3] = native_rmtfs_stats[3] + 1u;
+        native_rmtfs_stats[4] = (2u << 8) | fileId;
+        native_rmtfs_stats[5] = static_cast<uint32_t>(-ENOENT);
+        return -ENOENT;
+    }
     const uint64_t off = static_cast<uint64_t>(sector) * kRmtfsSectorBytes;
     const uint64_t len = static_cast<uint64_t>(count) * kRmtfsSectorBytes;
-    if (off + len > slot.bytes) return -EINVAL;
+    if (off + len > slot.bytes) {
+        native_rmtfs_stats[3] = native_rmtfs_stats[3] + 1u;
+        native_rmtfs_stats[4] = (2u << 8) | fileId;
+        native_rmtfs_stats[5] = static_cast<uint32_t>(-EINVAL);
+        return -EINVAL;
+    }
     memcpy(dstVirt, slot.ram + off, static_cast<size_t>(len));
     __asm__ volatile("dsb sy" ::: "memory");
+    native_rmtfs_stats[1] = native_rmtfs_stats[1] + 1u;
+    native_rmtfs_stats[4] = (2u << 8) | fileId;
+    native_rmtfs_stats[5] = 0u;
     return 0;
 }
 
 int rmtfsWrite(void *, uint32_t fileId, uint32_t sector, uint32_t count, uint64_t, const void *srcVirt) {
     // Strictly RAM-only overlay: NEVER write back to raw UFS modemst1/2/fsc/fsg partitions.
-    if (fileId < 1u || fileId > kMaxRmtfsFiles || !srcVirt) return -EINVAL;
+    if (fileId < 1u || fileId > kMaxRmtfsFiles || !srcVirt) {
+        native_rmtfs_stats[3] = native_rmtfs_stats[3] + 1u;
+        native_rmtfs_stats[4] = (3u << 8) | (fileId & 0xffu);
+        native_rmtfs_stats[5] = static_cast<uint32_t>(-EINVAL);
+        return -EINVAL;
+    }
     RmtfsSlot &slot = gRmtfsSlots[fileId - 1u];
-    if (!slot.loaded || !slot.ram) return -ENOENT;
+    if (!slot.loaded || !slot.ram) {
+        native_rmtfs_stats[3] = native_rmtfs_stats[3] + 1u;
+        native_rmtfs_stats[4] = (3u << 8) | fileId;
+        native_rmtfs_stats[5] = static_cast<uint32_t>(-ENOENT);
+        return -ENOENT;
+    }
     const uint64_t off = static_cast<uint64_t>(sector) * kRmtfsSectorBytes;
     const uint64_t len = static_cast<uint64_t>(count) * kRmtfsSectorBytes;
-    if (off + len > slot.bytes) return -EINVAL;
+    if (off + len > slot.bytes) {
+        native_rmtfs_stats[3] = native_rmtfs_stats[3] + 1u;
+        native_rmtfs_stats[4] = (3u << 8) | fileId;
+        native_rmtfs_stats[5] = static_cast<uint32_t>(-EINVAL);
+        return -EINVAL;
+    }
     memcpy(slot.ram + off, srcVirt, static_cast<size_t>(len));
+    native_rmtfs_stats[2] = native_rmtfs_stats[2] + 1u;
+    native_rmtfs_stats[4] = (3u << 8) | fileId;
+    native_rmtfs_stats[5] = 0u;
     return 0;
 }
 
@@ -552,6 +604,46 @@ void publishBasebandDtNodes() {
     dtRoot->release();
 }
 
+void captureMpssCrashSmem() {
+    IODeviceMemory *smemMem = IODeviceMemory::withRange(0x81d00000ULL, 0x200000u);
+    IOMemoryMap *smemMap = smemMem ? smemMem->map(kIOMapAnywhere | kIOMapInhibitCache) : nullptr;
+    if (smemMem) smemMem->release();
+    auto *va = smemMap ? reinterpret_cast<volatile uint8_t *>(smemMap->getVirtualAddress()) : nullptr;
+    if (!va) {
+        strlcpy(native_mpss_crash_text, "smem421_map_fail", sizeof(native_mpss_crash_text));
+        return;
+    }
+    const QcomSmem smem = {va, 0x200000u};
+    QcomSmemPartition part = {};
+    uint32_t off = 0, sz = 0;
+    int rc = QcomSmemMissing;
+    if (qcom_smem_partition(&smem, QCOM_SMEM_HOST_APPS, 1u, &part) == QcomSmemOk) {
+        rc = qcom_smem_find(&smem, &part, 421u, &off, &sz);
+    }
+    if (rc != QcomSmemOk &&
+        qcom_smem_partition(&smem, QCOM_SMEM_HOST_GLOBAL, QCOM_SMEM_HOST_GLOBAL, &part) == QcomSmemOk) {
+        rc = qcom_smem_find(&smem, &part, 421u, &off, &sz);
+    }
+    if (rc != QcomSmemOk || !sz || off >= smem.size || sz > smem.size - off) {
+        strlcpy(native_mpss_crash_text, "smem421_missing", sizeof(native_mpss_crash_text));
+        smemMap->release();
+        return;
+    }
+    const uint32_t n = sz < (sizeof(native_mpss_crash_text) - 1u) ? sz : static_cast<uint32_t>(sizeof(native_mpss_crash_text) - 1u);
+    char tmp[sizeof(native_mpss_crash_text)] = {};
+    uint32_t out = 0;
+    for (uint32_t i = 0; i < n; ++i) {
+        const uint32_t byteOff = off + i;
+        const uint32_t word = qcom_smem_read32(&smem, byteOff & ~3u);
+        const uint8_t ch = static_cast<uint8_t>((word >> ((byteOff & 3u) * 8u)) & 0xffu);
+        if (!ch) break;
+        tmp[out++] = (ch >= 32u && ch < 127u) ? static_cast<char>(ch) : '.';
+    }
+    tmp[out] = '\0';
+    smemMap->release();
+    strlcpy(native_mpss_crash_text, out ? tmp : "smem421_empty", sizeof(native_mpss_crash_text));
+}
+
 void modemThread(void *, wait_result_t) {
     thread_set_thread_name(current_thread(), "fuxi-modem");
     native_modem_probe_stats[0] = 1;
@@ -625,6 +717,17 @@ void modemThread(void *, wait_result_t) {
     native_modem_probe_stats[1] = rc;
     native_modem_probe_stats[0] = (rc == 0) ? 3 : -4;
     IOLog("[fuxi-modem] qcom_sdx70_start rc=%d efs=%d\n", rc, native_modem_probe_stats[2]);
+    if (rc == 0 && &native_sdx70_boot_stats) {
+        for (unsigned sec = 0; sec < 120u; ++sec) {
+            if ((native_sdx70_boot_stats[10] & 1) != 0) {
+                IOSleep(500);
+                captureMpssCrashSmem();
+                IOLog("[fuxi-modem] mpss-crash: %s\n", native_mpss_crash_text);
+                break;
+            }
+            IOSleep(1000);
+        }
+    }
     thread_terminate(current_thread());
 }
 

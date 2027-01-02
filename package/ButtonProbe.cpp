@@ -51,6 +51,7 @@ br_arbiter gArb;
 int gPon = -1, gGpio = -1;
 uint32_t gApids;
 volatile uint32_t gEvents;
+volatile uint32_t gEdges;
 void (*volatile gSink)(void *, uint32_t);
 void *volatile gSinkContext;
 
@@ -99,6 +100,8 @@ int armPeripheral(int apid, uint8_t bits) {
 // external abort (int-227 panicked reading ACC_ENABLE of APIDs it did not own).
 void buttonsIrq(void *) {
     bool ours = false;
+    const uint32_t resinKey = gVolumeSwap ? kReportVolumeUp : kReportVolumeDown;
+    const uint32_t gpioKey = gVolumeSwap ? kReportVolumeDown : kReportVolumeUp;
     for (uint32_t word = 0; word * 32 < gApids; ++word) {
         uint32_t pending = gIntr.va[word];
         while (pending) {
@@ -112,6 +115,14 @@ void buttonsIrq(void *) {
             const uint32_t status = *apidReg(apid, kIrqStatus);
             *apidReg(apid, kIrqClear) = status;
             if (status) br_write8(gChn.va, apid, kLatchedClr, (uint8_t)status);
+            uint32_t edges = 0;
+            if (apid == gPon) {
+                if (status & kPowerBit) edges |= kReportPower;
+                if (status & kResinBit) edges |= resinKey;
+            } else if (status & kGpioBit) {
+                edges |= gpioKey;
+            }
+            if (edges) __atomic_fetch_or(&gEdges, edges, __ATOMIC_RELEASE);
             ours = true;
         }
     }
@@ -210,6 +221,23 @@ void flashlight(uint32_t mask) {
     fuxi_haptics_tap(500);
 }
 
+uint64_t nowNs() {
+    uint64_t ns = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+    return ns;
+}
+
+void recordTrace(uint32_t rising, uint32_t mask) {
+    if (rising & kReportPower) native_buttons_trace[4] = native_buttons_trace[4] + 1;
+    if (rising & kReportVolumeUp) native_buttons_trace[5] = native_buttons_trace[5] + 1;
+    if (rising & kReportVolumeDown) native_buttons_trace[6] = native_buttons_trace[6] + 1;
+    if (mask) {
+        native_buttons_trace[0] = native_buttons_trace[0] | mask;
+        native_buttons_trace[1] = mask;
+        native_buttons_trace[7] = (native_buttons_trace[7] << 4) | (mask & 0xfu);
+    }
+}
+
 void buttonsThread(void *, wait_result_t) {
     thread_set_thread_name(current_thread(), "sheng-buttons");
     // Once (2026-12-28) setup failed at boot without a word, and the light, the motor and the slider, started after it, stayed off with
@@ -222,18 +250,39 @@ void buttonsThread(void *, wait_result_t) {
     salami_slider_probe();
     if (!ready) return;
     uint32_t seen = gEvents, last = 0;
+    uint64_t lastReleaseNs[4] = {};
+    constexpr uint64_t kBounceGuardNs = 40000000ULL;
     for (;;) {
+        const uint64_t now = nowNs();
         const uint32_t mask = pressed();
+        const uint32_t edges = __atomic_exchange_n(&gEdges, 0u, __ATOMIC_ACQUIRE);
+        uint32_t missed = edges & ~mask & ~last;
+        for (unsigned bit = 1; bit < 4; ++bit) {
+            if ((missed & (1u << bit)) && lastReleaseNs[bit] && (now - lastReleaseNs[bit] < kBounceGuardNs)) {
+                missed &= ~(1u << bit);
+            }
+        }
+        if (missed) {
+            recordTrace(missed, missed);
+            void (*sink)(void *, uint32_t) = __atomic_load_n(&gSink, __ATOMIC_ACQUIRE);
+            if (sink) {
+                sink(gSinkContext, last | missed);
+                IOSleep(10);
+                sink(gSinkContext, last);
+                native_buttons_stats[2] = native_buttons_stats[2] + 2;
+            }
+            const uint64_t done = nowNs();
+            for (unsigned bit = 1; bit < 4; ++bit) {
+                if (missed & (1u << bit)) lastReleaseNs[bit] = done;
+            }
+        }
         if (mask != last) {
             const uint32_t rising = mask & ~last;
-            if (rising & kReportPower) native_buttons_trace[4] = native_buttons_trace[4] + 1;
-            if (rising & kReportVolumeUp) native_buttons_trace[5] = native_buttons_trace[5] + 1;
-            if (rising & kReportVolumeDown) native_buttons_trace[6] = native_buttons_trace[6] + 1;
-            if (mask) {
-                native_buttons_trace[0] = native_buttons_trace[0] | mask;
-                native_buttons_trace[1] = mask;
-                native_buttons_trace[7] = (native_buttons_trace[7] << 4) | (mask & 0xfu);
+            const uint32_t released = last & ~mask;
+            for (unsigned bit = 1; bit < 4; ++bit) {
+                if (released & (1u << bit)) lastReleaseNs[bit] = now;
             }
+            recordTrace(rising, mask);
             last = mask;
             native_buttons_stats[3] = (int32_t)mask;
             flashlight(mask);
