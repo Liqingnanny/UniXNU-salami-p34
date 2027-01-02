@@ -21,6 +21,9 @@ extern "C" int armcpu_spi_attach(uint32_t, bool, void (*)(void *), void *, uint3
 // [0] stage (1 mapped, 2 configured, 3 armed, -9 masked after an interrupt storm, other negatives: the step that failed), [1] interrupts, [2] reports, [3] pressed mask,
 // [4] power APID, [5] GPIO APID, [6] interrupts of other APIDs cleared, [7] PDC version, [8] last error, [9] spurious interrupts
 extern "C" {volatile int32_t native_buttons_stats[10];}
+// [0] sticky OR of seen masks, [1] last nonzero mask, [2] last raw PON RT_STS, [3] last raw GPIO RT_STS,
+// [4] power rising edges, [5] vol-up rising edges, [6] vol-down rising edges, [7] last 8 nonzero 4-bit masks
+extern "C" {volatile uint32_t native_buttons_trace[8];}
 
 // The flashlight (FuxiFlashProbe.cpp, sheng-flash): iOS shows its own button only with a camera, so holding both volume buttons for
 // 0.6 s and letting go turns it on (step 2 of 4, 55 mA per LED) or off.
@@ -141,10 +144,14 @@ uint32_t pressed() {
     const uint32_t resinKey = gVolumeSwap ? kReportVolumeUp : kReportVolumeDown;
     const uint32_t gpioKey = gVolumeSwap ? kReportVolumeDown : kReportVolumeUp;
     if (!br_read8(gObs.va, &gArb, gPon, kRtSts, &pon)) {
+        native_buttons_trace[2] = pon;
         if (pon & kPowerBit) mask |= kReportPower;
         if (pon & kResinBit) mask |= resinKey;
     }
-    if (gGpio >= 0 && !br_read8(gObs.va, &gArb, gGpio, kRtSts, &gpio) && !(gpio & kGpioBit)) mask |= gpioKey;
+    if (gGpio >= 0 && !br_read8(gObs.va, &gArb, gGpio, kRtSts, &gpio)) {
+        native_buttons_trace[3] = gpio;
+        if (!(gpio & kGpioBit)) mask |= gpioKey;
+    }
     return mask;
 }
 
@@ -218,6 +225,15 @@ void buttonsThread(void *, wait_result_t) {
     for (;;) {
         const uint32_t mask = pressed();
         if (mask != last) {
+            const uint32_t rising = mask & ~last;
+            if (rising & kReportPower) native_buttons_trace[4] = native_buttons_trace[4] + 1;
+            if (rising & kReportVolumeUp) native_buttons_trace[5] = native_buttons_trace[5] + 1;
+            if (rising & kReportVolumeDown) native_buttons_trace[6] = native_buttons_trace[6] + 1;
+            if (mask) {
+                native_buttons_trace[0] = native_buttons_trace[0] | mask;
+                native_buttons_trace[1] = mask;
+                native_buttons_trace[7] = (native_buttons_trace[7] << 4) | (mask & 0xfu);
+            }
             last = mask;
             native_buttons_stats[3] = (int32_t)mask;
             flashlight(mask);

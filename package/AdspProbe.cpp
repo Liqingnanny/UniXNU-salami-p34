@@ -43,6 +43,7 @@ extern "C" int armcpu_spi_attach(uint32_t, bool, void (*)(void *), void *, uint3
 // up (bit per client) | version agreed << 14 | link broken << 15, [12] channel opens nobody serves, [13] last SCM x0, [14] its x1,
 // [15] votes: lcx index | lmx index << 8 | RSC done interrupts << 16
 extern "C" {volatile int32_t native_adsp_stats[16]; char native_adsp_text[96];}
+extern "C" void fuxi_modem_ipcc_id(uint32_t) __attribute__((weak_import));
 
 namespace {
 enum Stage {
@@ -124,6 +125,7 @@ void ipccIrq(void *) {
         const uint32_t id = rd(gIpcc, QCOM_IPCC_RECV_ID);
         if (id == QCOM_IPCC_NONE) break;
         wr(gIpcc, QCOM_IPCC_RECV_CLEAR, id);
+        if (&fuxi_modem_ipcc_id) fuxi_modem_ipcc_id(id);
         if (id == qcom_ipcc_id(QCOM_IPCC_CLIENT_LPASS, QCOM_IPCC_SIGNAL_SMP2P)) bits |= kEvSmp2p;
         else if (id == qcom_ipcc_id(QCOM_IPCC_CLIENT_LPASS, QCOM_IPCC_SIGNAL_GLINK_QMP)) bits |= kEvGlink;
         else if (id == qcom_ipcc_id(QCOM_IPCC_CLIENT_AOP, QCOM_IPCC_SIGNAL_GLINK_QMP)) bits |= kEvAop;

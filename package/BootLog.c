@@ -237,6 +237,12 @@ extern volatile uint32_t native_gnss_loc_stats[6] __attribute__((weak_import));
 extern volatile int32_t native_sdx70_boot_stats[16] __attribute__((weak_import));
 extern volatile int32_t native_sdx70_power_stats[8] __attribute__((weak_import));
 extern volatile int32_t native_xigua_bbfw[8] __attribute__((weak_import));
+extern volatile int32_t native_xigua_uim[12] __attribute__((weak_import));
+extern volatile int32_t native_radio_status[4][8] __attribute__((weak_import));
+extern volatile int32_t native_radio_online[3] __attribute__((weak_import));
+extern volatile int32_t native_xigua_nas[16] __attribute__((weak_import));
+extern volatile int32_t native_xigua_sim_slots[48] __attribute__((weak_import));
+extern volatile uint32_t native_buttons_trace[8] __attribute__((weak_import));
 extern volatile uint64_t native_adreno_reassert_ticks __attribute__((weak_import));
 extern volatile uint64_t native_adreno_cache_stats[5] __attribute__((weak_import));
 // NativeAdrenoPublish.cpp: per process name that opened the GPU, and the processes that asked the Metal discovery for its plugin.
@@ -630,11 +636,17 @@ static size_t compose(char *out, size_t cap, uint32_t slot, unsigned now) {
   // Power and volume buttons (ButtonProbe.cpp): stage (3 armed, negative the failed step), interrupts, reports, pressed mask, the power and
   // GPIO APIDs, interrupts of other APIDs cleared, PDC version, last error, spurious interrupts.
   if (&native_buttons_stats) {
-    char row[120];
+    char row[160];
     snprintf(row, sizeof row, "B st=%d irq=%d rep=%d mask=%x apid=%d/%d off=%d pdc=%x err=%d spur=%d", native_buttons_stats[0], native_buttons_stats[1],
              native_buttons_stats[2], native_buttons_stats[3], native_buttons_stats[4], native_buttons_stats[5], native_buttons_stats[6],
              native_buttons_stats[7], native_buttons_stats[8], native_buttons_stats[9]);
     at = put(out, at, cap, row, sizeof row);
+    if (&native_buttons_trace && (native_buttons_trace[0] || native_buttons_trace[2] || native_buttons_trace[3])) {
+      snprintf(row, sizeof row, "B trace seen=%x last=%x pon=%x gpio=%x cnt=%u/%u/%u hist=%x",
+               native_buttons_trace[0], native_buttons_trace[1], native_buttons_trace[2], native_buttons_trace[3],
+               native_buttons_trace[4], native_buttons_trace[5], native_buttons_trace[6], native_buttons_trace[7]);
+      at = put(out, at, cap, row, sizeof row);
+    }
   }
   // Panel brightness (AppleARMBacklight.cpp): stage (3 published, negative the failed step), requests, last level, the levels read back from
   // both drivers at start, transfer errors, last failed M_IRQ status, both engines' protocol and clock configuration, last error.
@@ -1515,6 +1527,35 @@ static size_t compose(char *out, size_t cap, uint32_t slot, unsigned now) {
              &native_sdx70_power_stats ? (int)native_sdx70_power_stats[1] : -1,
              &native_sdx70_power_stats ? (int)native_sdx70_power_stats[4] : 0,
              &native_sdx70_power_stats ? (int)native_sdx70_power_stats[5] : 0);
+    at = put(out, at, cap, row, sizeof row);
+  }
+  if (&native_xigua_uim) {
+    char row[200];
+    snprintf(row, sizeof row, "[uim] ok=%d bad=%d rdy=%d/%d/%d s0=%d/%d/%d s1=%d/%d/%d slots=%d/%d/%d/%d",
+             (int)native_xigua_uim[0], (int)native_xigua_uim[1],
+             (int)native_xigua_uim[2], (int)native_xigua_uim[3], (int)native_xigua_uim[4],
+             (int)native_xigua_uim[5], (int)native_xigua_uim[6], (int)native_xigua_uim[7],
+             (int)native_xigua_uim[8], (int)native_xigua_uim[9], (int)native_xigua_uim[10],
+             &native_xigua_sim_slots ? (int)native_xigua_sim_slots[0] : -1,
+             &native_xigua_sim_slots ? (int)native_xigua_sim_slots[1] : 0,
+             &native_xigua_sim_slots ? (int)native_xigua_sim_slots[2] : 0,
+             &native_xigua_sim_slots ? (int)native_xigua_sim_slots[3] : 0);
+    at = put(out, at, cap, row, sizeof row);
+  }
+  if (&native_radio_status) {
+    char row[200];
+    snprintf(row, sizeof row, "[radio] dms=%d/%d/%d/%d/%d/%d uim=%d/%d/%d/%d on=%d/%d/%d nas=%d/%d/%d/%d",
+             (int)native_radio_status[0][0], (int)native_radio_status[0][1], (int)native_radio_status[0][2],
+             (int)native_radio_status[0][3], (int)native_radio_status[0][4], (int)native_radio_status[0][5],
+             (int)native_radio_status[1][0], (int)native_radio_status[1][1], (int)native_radio_status[1][2],
+             (int)native_radio_status[1][4],
+             &native_radio_online ? (int)native_radio_online[0] : -1,
+             &native_radio_online ? (int)native_radio_online[1] : 0,
+             &native_radio_online ? (int)native_radio_online[2] : 0,
+             &native_xigua_nas ? (int)native_xigua_nas[0] : -1,
+             &native_xigua_nas ? (int)native_xigua_nas[1] : 0,
+             &native_xigua_nas ? (int)native_xigua_nas[2] : 0,
+             &native_xigua_nas ? (int)native_xigua_nas[3] : 0);
     at = put(out, at, cap, row, sizeof row);
   }
   // Battery power source (ShengBattery.cpp): stage, percent, mV, mA, temperature (raw), flags (present, external, charging, full,
