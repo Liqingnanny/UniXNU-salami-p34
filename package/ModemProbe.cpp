@@ -32,8 +32,6 @@ extern "C" {
 extern "C" int native_ufs_part_find(const char *name, uint32_t *lun, uint64_t *first, uint64_t *blocks) __attribute__((weak_import));
 extern "C" int native_ufs_part_read(uint32_t lun, uint64_t lba, uint32_t blocks, void *dst) __attribute__((weak_import));
 extern "C" const struct qcom_sdx70_voice_callbacks *fuxi_audio_voice_callbacks(void) { return nullptr; }
-extern "C" void qcom_sdx70_baseband_static_init(void);
-extern "C" { extern kmod_info_t g_kernel_kmod_info; }
 
 extern "C" {
 volatile int32_t native_modem_probe_stats[8];
@@ -640,14 +638,6 @@ extern "C" void fuxi_modem_probe(void) {
     unsigned enabled = 1;
     PE_parse_boot_argn("modem", &enabled, sizeof(enabled));
     if (!enabled || native_modem_probe_stats[0]) return;
-    static bool s_meta_registered = false;
-    if (!s_meta_registered) {
-        if (void *handle = OSMetaClass::preModLoad(g_kernel_kmod_info.name)) {
-            qcom_sdx70_baseband_static_init();
-            (void)OSMetaClass::postModLoad(handle);
-            s_meta_registered = true;
-        }
-    }
     publishBasebandDtNodes();
     thread_t thread = nullptr;
     if (kernel_thread_start(modemThread, nullptr, &thread) == KERN_SUCCESS) {

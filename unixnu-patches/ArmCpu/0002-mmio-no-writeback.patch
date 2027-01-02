@@ -1,0 +1,57 @@
+diff --git a/ArmCpu.cpp b/ArmCpu.cpp
+index 009d97f..2a1763c 100644
+--- a/ArmCpu.cpp
++++ b/ArmCpu.cpp
+@@ -121,14 +121,30 @@ static const uint32_t kSgiPpiEnable = 0xffffU | (1U << 27);
+ 
+ static const uint32_t kIpiSpiBase = 1008;   // INTIDs 1008..1015 stand for 'IPI to logical core 0..7'
+ 
+-static uint32_t read32 (uintptr_t base, unsigned offset)
++// Use plain unsigned-immediate (#0) load/store instructions so -Os never emits
++// post/pre-index writeback MMIO accesses (ESR_EL2.ISV = 0), which Qualcomm EL2 HYP rejects.
++static inline uint32_t read32 (uintptr_t base, unsigned offset)
+ {
+-  return *reinterpret_cast<volatile uint32_t *>(base + offset);
++  uint32_t value;
++  __asm__ volatile ("ldr %w0, [%1]" : "=r" (value) : "r" (base + offset) : "memory");
++  return value;
++}
++
++static inline void write32 (uintptr_t base, unsigned offset, uint32_t value)
++{
++  __asm__ volatile ("str %w0, [%1]" :: "r" (value), "r" (base + offset) : "memory");
++}
++
++static inline uint64_t read64 (uintptr_t base, unsigned offset)
++{
++  uint64_t value;
++  __asm__ volatile ("ldr %x0, [%1]" : "=r" (value) : "r" (base + offset) : "memory");
++  return value;
+ }
+ 
+-static void write32 (uintptr_t base, unsigned offset, uint32_t value)
++static inline void write64 (uintptr_t base, unsigned offset, uint64_t value)
+ {
+-  *reinterpret_cast<volatile uint32_t *>(base + offset) = value;
++  __asm__ volatile ("str %x0, [%1]" :: "r" (value), "r" (base + offset) : "memory");
+ }
+ 
+ // Distributor side of the software IPI of logical core `core`: group 1, edge-triggered, priority 0x80, routed to affinity `aff`, enabled.
+@@ -138,7 +154,7 @@ static void spiIpiConfigure (uintptr_t dist, uint32_t core, uint64_t aff)
+   write32 (dist, 0x80 + (id / 32) * 4, read32 (dist, 0x80 + (id / 32) * 4) | (1U << (id % 32)));
+   write32 (dist, 0xc00 + (id / 16) * 4, read32 (dist, 0xc00 + (id / 16) * 4) | (2U << ((id % 16) * 2)));
+   write32 (dist, 0x400 + (id / 4) * 4, 0x80808080);
+-  *reinterpret_cast<volatile uint64_t *>(dist + 0x6000 + 8ULL * id) = aff & 0xff00ffffffULL;
++  write64 (dist, 0x6000 + 8U * id, aff & 0xff00ffffffULL);
+   __asm__ volatile ("dsb sy" ::: "memory");
+   write32 (dist, 0x100 + (id / 32) * 4, 1U << (id % 32));
+   __asm__ volatile ("dsb sy" ::: "memory");
+@@ -368,7 +384,7 @@ bool ArmCpu::wakeRedistributor (bool local)
+   redist = 0;
+   for (uint64_t offset = 0; offset + 0x20000 <= redistSize;) {
+     armcpu_gic_typer_probe[0] = static_cast<uint32_t> (offset);
+-    uint64_t typer = *reinterpret_cast<volatile uint64_t *> (frames + offset + 8);
++    uint64_t typer = read64 (frames, static_cast<unsigned> (offset + 8));
+     armcpu_gic_typer_probe[1] = static_cast<uint32_t> (typer);
+     if (static_cast<uint32_t> (typer >> 32) == target) {
+       redist = frames + offset;

@@ -273,7 +273,7 @@ jobs:
           if [ "$INIT_DATA" = true ]; then args+=(--init-data); fi
           ./unixnu build kernel payload -D ../UniXNU-salami "${args[@]}"
           python3 ../UniXNU-salami/tools/salami-mem.py "$GITHUB_WORKSPACE/$WORK/payload/payload.img" 12
-          python3 ../UniXNU-salami/tools/salami-menu.py "$GITHUB_WORKSPACE/$WORK/payload/payload.img" --variant 'v-120hz|iOS (120Hz + DPU test)|vsync=120 dpu-scanout=2'
+          python3 ../UniXNU-salami/tools/salami-menu.py "$GITHUB_WORKSPACE/$WORK/payload/payload.img" --variant 'v-120hz|iOS (120Hz + DPU test)|vsync=120 dpu-scanout=2 log-display=1'
       - uses: actions/cache/save@v4
         if: always() && steps.data-cache.outputs.cache-hit != 'true' && hashFiles('UniXNU/out/salami/ios-27.0.1-24A446/salami_ios27/runtime/data.dbr') != ''
         with:
